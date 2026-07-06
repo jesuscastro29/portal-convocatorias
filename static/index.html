@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Portal de Convocatorias Públicas</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, sans-serif; background: #f0f4f8; color: #1a202c; }
+    header { background: #2b6cb0; color: white; padding: 1rem 2rem; display: flex; justify-content: space-between; align-items: center; }
+    header h1 { font-size: 1.3rem; }
+    #user-info { font-size: 0.9rem; }
+    #logout-btn { background: transparent; border: 1px solid white; color: white; padding: 0.3rem 0.8rem; cursor: pointer; border-radius: 4px; margin-left: 1rem; }
+
+    .container { max-width: 960px; margin: 2rem auto; padding: 0 1rem; }
+
+    /* Auth forms */
+    #auth-section { background: white; padding: 2rem; border-radius: 8px; max-width: 400px; margin: 3rem auto; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+    #auth-section h2 { margin-bottom: 1rem; color: #2b6cb0; }
+    #auth-section input { width: 100%; padding: 0.6rem; margin-bottom: 1rem; border: 1px solid #cbd5e0; border-radius: 4px; font-size: 1rem; }
+    #auth-section button { width: 100%; padding: 0.7rem; background: #2b6cb0; color: white; border: none; border-radius: 4px; font-size: 1rem; cursor: pointer; }
+    #auth-section button:hover { background: #2c5282; }
+    #auth-toggle { margin-top: 1rem; text-align: center; font-size: 0.9rem; }
+    #auth-toggle a { color: #2b6cb0; cursor: pointer; text-decoration: underline; }
+    .error-msg { color: #c53030; font-size: 0.85rem; margin-bottom: 0.5rem; }
+
+    /* Main app */
+    #app-section { display: none; }
+    .tabs { display: flex; gap: 0.5rem; margin-bottom: 1.5rem; }
+    .tab-btn { padding: 0.6rem 1.2rem; border: none; background: #e2e8f0; border-radius: 4px; cursor: pointer; font-size: 0.95rem; }
+    .tab-btn.active { background: #2b6cb0; color: white; }
+
+    /* Search */
+    #search-bar { display: flex; gap: 0.5rem; margin-bottom: 1rem; flex-wrap: wrap; }
+    #search-bar input, #search-bar select { padding: 0.6rem; border: 1px solid #cbd5e0; border-radius: 4px; flex: 1; min-width: 160px; }
+    #search-bar button { padding: 0.6rem 1.2rem; background: #2b6cb0; color: white; border: none; border-radius: 4px; cursor: pointer; }
+    #save-search-btn { padding: 0.6rem 1rem; background: #38a169; color: white; border: none; border-radius: 4px; cursor: pointer; }
+
+    /* Cards */
+    .card { background: white; border-radius: 8px; padding: 1.2rem; margin-bottom: 1rem; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+    .card h3 { font-size: 1rem; margin-bottom: 0.4rem; color: #2d3748; }
+    .card .meta { font-size: 0.82rem; color: #718096; margin-bottom: 0.5rem; }
+    .card .actions { display: flex; gap: 0.5rem; margin-top: 0.6rem; }
+    .btn-sm { padding: 0.3rem 0.8rem; font-size: 0.82rem; border: none; border-radius: 4px; cursor: pointer; }
+    .btn-bookmark { background: #f6ad55; color: white; }
+    .btn-bookmark.saved { background: #c05621; }
+    .btn-delete { background: #e53e3e; color: white; }
+    .btn-apply { background: #3182ce; color: white; }
+
+    /* Pagination */
+    #pagination { display: flex; justify-content: center; gap: 0.5rem; margin-top: 1rem; }
+    #pagination button { padding: 0.4rem 0.9rem; border: 1px solid #cbd5e0; background: white; border-radius: 4px; cursor: pointer; }
+    #pagination button.active { background: #2b6cb0; color: white; border-color: #2b6cb0; }
+
+    .section-title { font-size: 1.1rem; font-weight: 600; margin-bottom: 1rem; color: #2d3748; }
+    .empty-state { text-align: center; color: #a0aec0; padding: 2rem; }
+    .loading { text-align: center; padding: 2rem; color: #718096; }
+
+    #save-search-modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.4); z-index: 100; justify-content: center; align-items: center; }
+    #save-search-modal.open { display: flex; }
+    .modal-box { background: white; padding: 2rem; border-radius: 8px; min-width: 320px; }
+    .modal-box h3 { margin-bottom: 1rem; }
+    .modal-box input { width: 100%; padding: 0.6rem; border: 1px solid #cbd5e0; border-radius: 4px; margin-bottom: 1rem; }
+    .modal-actions { display: flex; gap: 0.5rem; justify-content: flex-end; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>🏛️ Portal de Convocatorias Públicas</h1>
+  <div id="user-info">
+    <span id="user-email"></span>
+    <button id="logout-btn" onclick="logout()">Cerrar sesión</button>
+  </div>
+</header>
+
+<!-- AUTH -->
+<div id="auth-section">
+  <h2 id="auth-title">Iniciar sesión</h2>
+  <div id="auth-error" class="error-msg"></div>
+  <input id="email-input" type="email" placeholder="Email" />
+  <input id="password-input" type="password" placeholder="Contraseña" />
+  <button id="auth-submit-btn" onclick="submitAuth()">Entrar</button>
+  <div id="auth-toggle">
+    <a onclick="toggleAuthMode()">¿No tienes cuenta? Regístrate</a>
+  </div>
+</div>
+
+<!-- MAIN APP -->
+<div id="app-section" class="container">
+  <div class="tabs">
+    <button class="tab-btn active" onclick="showTab('search')">🔍 Buscar convocatorias</button>
+    <button class="tab-btn" onclick="showTab('bookmarks')">⭐ Mis favoritos</button>
+    <button class="tab-btn" onclick="showTab('searches')">💾 Mis búsquedas</button>
+  </div>
+
+  <!-- SEARCH TAB -->
+  <div id="tab-search">
+    <div id="search-bar">
+      <input id="q-input" type="text" placeholder="Buscar por término..." onkeydown="if(event.key==='Enter') doSearch()" />
+      <input id="entidad-input" type="text" placeholder="Entidad (opcional)" />
+      <input id="fecha-desde-input" type="date" title="Fecha desde" />
+      <input id="fecha-hasta-input" type="date" title="Fecha hasta" />
+      <button onclick="doSearch()">Buscar</button>
+      <button id="save-search-btn" onclick="openSaveSearchModal()">💾 Guardar búsqueda</button>
+    </div>
+    <div id="results-container"></div>
+    <div id="pagination"></div>
+  </div>
+
+  <!-- BOOKMARKS TAB -->
+  <div id="tab-bookmarks" style="display:none">
+    <div class="section-title">⭐ Mis convocatorias favoritas</div>
+    <div id="bookmarks-container"></div>
+  </div>
+
+  <!-- SAVED SEARCHES TAB -->
+  <div id="tab-searches" style="display:none">
+    <div class="section-title">💾 Mis búsquedas guardadas</div>
+    <div id="searches-container"></div>
+  </div>
+</div>
+
+<!-- SAVE SEARCH MODAL -->
+<div id="save-search-modal">
+  <div class="modal-box">
+    <h3>Guardar búsqueda</h3>
+    <input id="search-name-input" type="text" placeholder="Nombre de la búsqueda" />
+    <div class="modal-actions">
+      <button class="btn-sm" style="background:#e2e8f0" onclick="closeSaveSearchModal()">Cancelar</button>
+      <button class="btn-sm btn-apply" onclick="saveSearch()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = '';
+let token = localStorage.getItem('token');
+let userEmail = localStorage.getItem('userEmail');
+let isLogin = true;
+let currentPage = 1;
+let lastQuery = {};
+let bookmarkedIds = new Set();
+
+// ── INIT ─────────────────────────────────────────────────────────────────────
+
+function init() {
+  if (token) {
+    showApp();
+    doSearch();
+  } else {
+    document.getElementById('auth-section').style.display = 'block';
+    document.getElementById('app-section').style.display = 'none';
+  }
+}
+
+// ── AUTH ─────────────────────────────────────────────────────────────────────
+
+function toggleAuthMode() {
+  isLogin = !isLogin;
+  document.getElementById('auth-title').textContent = isLogin ? 'Iniciar sesión' : 'Registrarse';
+  document.getElementById('auth-submit-btn').textContent = isLogin ? 'Entrar' : 'Crear cuenta';
+  document.querySelector('#auth-toggle a').textContent = isLogin
+    ? '¿No tienes cuenta? Regístrate'
+    : '¿Ya tienes cuenta? Inicia sesión';
+  document.getElementById('auth-error').textContent = '';
+}
+
+async function submitAuth() {
+  const email = document.getElementById('email-input').value.trim();
+  const password = document.getElementById('password-input').value;
+  const errEl = document.getElementById('auth-error');
+  if (!email || !password) { errEl.textContent = 'Completa todos los campos'; return; }
+  const endpoint = isLogin ? '/api/auth/login' : '/api/auth/register';
+  try {
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password }),
+    });
+    const data = await res.json();
+    if (!res.ok) { errEl.textContent = data.detail || 'Error de autenticación'; return; }
+    token = data.access_token;
+    userEmail = data.email;
+    localStorage.setItem('token', token);
+    localStorage.setItem('userEmail', userEmail);
+    showApp();
+    doSearch();
+  } catch (e) {
+    errEl.textContent = 'Error de conexión';
+  }
+}
+
+function logout() {
+  token = null; userEmail = null;
+  localStorage.clear();
+  document.getElementById('auth-section').style.display = 'block';
+  document.getElementById('app-section').style.display = 'none';
+  document.getElementById('email-input').value = '';
+  document.getElementById('password-input').value = '';
+}
+
+function showApp() {
+  document.getElementById('auth-section').style.display = 'none';
+  document.getElementById('app-section').style.display = 'block';
+  document.getElementById('user-email').textContent = userEmail || '';
+  loadBookmarks();
+}
+
+// ── TABS ─────────────────────────────────────────────────────────────────────
+
+function showTab(name) {
+  ['search', 'bookmarks', 'searches'].forEach(t => {
+    document.getElementById('tab-' + t).style.display = t === name ? 'block' : 'none';
+  });
+  document.querySelectorAll('.tab-btn').forEach((btn, i) => {
+    btn.classList.toggle('active', ['search','bookmarks','searches'][i] === name);
+  });
+  if (name === 'bookmarks') loadBookmarks();
+  if (name === 'searches') loadSavedSearches();
+}
+
+// ── SEARCH ────────────────────────────────────────────────────────────────────
+
+async function doSearch(page = 1) {
+  currentPage = page;
+  const q = document.getElementById('q-input').value.trim();
+  const entidad = document.getElementById('entidad-input').value.trim();
+  const fechaDesde = document.getElementById('fecha-desde-input').value;
+  const fechaHasta = document.getElementById('fecha-hasta-input').value;
+  lastQuery = { q, entidad, fecha_desde: fechaDesde, fecha_hasta: fechaHasta };
+
+  const params = new URLSearchParams({ page, limit: 10 });
+  if (q) params.append('q', q);
+  if (entidad) params.append('entidad', entidad);
+  if (fechaDesde) params.append('fecha_desde', fechaDesde);
+  if (fechaHasta) params.append('fecha_hasta', fechaHasta);
+
+  const container = document.getElementById('results-container');
+  container.innerHTML = '<div class="loading">Buscando en SECOP...</div>';
+  document.getElementById('pagination').innerHTML = '';
+
+  try {
+    const res = await fetch(`/api/convocatorias?${params}`);
+    const data = await res.json();
+    if (!res.ok) { container.innerHTML = `<div class="empty-state">${data.detail}</div>`; return; }
+    renderResults(data.results);
+    renderPagination(page, data.count);
+  } catch (e) {
+    container.innerHTML = '<div class="empty-state">Error al conectar con SECOP</div>';
+  }
+}
+
+function renderResults(results) {
+  const container = document.getElementById('results-container');
+  if (!results.length) { container.innerHTML = '<div class="empty-state">Sin resultados</div>'; return; }
+  container.innerHTML = results.map(r => {
+    const pid = r.proceso_de_compra || r.id_del_portafolio || JSON.stringify(r).slice(0,20);
+    const title = r.descripcion_del_procedimiento || r.nombre_del_procedimiento || 'Sin título';
+    const entity = r.nombre_entidad || r.entidad_nombre || '';
+    const date = r.fecha_de_publicacion_del_proceso ? r.fecha_de_publicacion_del_proceso.slice(0,10) : '';
+    const value = r.valor_total_estimado ? `$${parseInt(r.valor_total_estimado).toLocaleString('es-CO')}` : '';
+    const isSaved = bookmarkedIds.has(pid);
+    return `<div class="card">
+      <h3>${title}</h3>
+      <div class="meta">${entity}${date ? ' · ' + date : ''}${value ? ' · ' + value : ''}</div>
+      <div class="meta">ID: ${pid}</div>
+      <div class="actions">
+        <button class="btn-sm btn-bookmark ${isSaved ? 'saved' : ''}" onclick="toggleBookmark(this,'${pid}','${title.replace(/'/g,"\\'")}','${entity.replace(/'/g,"\\'")}')">
+          ${isSaved ? '⭐ Guardado' : '☆ Guardar'}
+        </button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderPagination(page, count) {
+  if (count < 10 && page === 1) return;
+  const pg = document.getElementById('pagination');
+  pg.innerHTML = `
+    ${page > 1 ? `<button onclick="doSearch(${page-1})">← Anterior</button>` : ''}
+    <button class="active">Página ${page}</button>
+    ${count === 10 ? `<button onclick="doSearch(${page+1})">Siguiente →</button>` : ''}
+  `;
+}
+
+// ── BOOKMARKS ─────────────────────────────────────────────────────────────────
+
+async function loadBookmarks() {
+  const res = await authFetch('/api/bookmarks');
+  if (!res) return;
+  const data = await res.json();
+  bookmarkedIds = new Set(data.map(b => b.process_id));
+  const container = document.getElementById('bookmarks-container');
+  if (!data.length) { container.innerHTML = '<div class="empty-state">No tienes favoritos aún</div>'; return; }
+  container.innerHTML = data.map(b => `<div class="card">
+    <h3>${b.title || b.process_id}</h3>
+    <div class="meta">${b.entity || ''} · Guardado: ${b.saved_at.slice(0,10)}</div>
+    <div class="actions">
+      <button class="btn-sm btn-delete" onclick="deleteBookmark(${b.id})">🗑 Eliminar</button>
+    </div>
+  </div>`).join('');
+}
+
+async function toggleBookmark(btn, pid, title, entity) {
+  if (bookmarkedIds.has(pid)) {
+    // find and delete
+    const res = await authFetch('/api/bookmarks');
+    const data = await res.json();
+    const bm = data.find(b => b.process_id === pid);
+    if (bm) await deleteBookmark(bm.id, true);
+    bookmarkedIds.delete(pid);
+    btn.textContent = '☆ Guardar';
+    btn.classList.remove('saved');
+  } else {
+    const res = await authFetch('/api/bookmarks', 'POST', { process_id: pid, title, entity });
+    if (res && res.ok) {
+      bookmarkedIds.add(pid);
+      btn.textContent = '⭐ Guardado';
+      btn.classList.add('saved');
+    }
+  }
+}
+
+async function deleteBookmark(id, silent = false) {
+  await authFetch(`/api/bookmarks/${id}`, 'DELETE');
+  if (!silent) loadBookmarks();
+}
+
+// ── SAVED SEARCHES ────────────────────────────────────────────────────────────
+
+async function loadSavedSearches() {
+  const res = await authFetch('/api/searches');
+  if (!res) return;
+  const data = await res.json();
+  const container = document.getElementById('searches-container');
+  if (!data.length) { container.innerHTML = '<div class="empty-state">No tienes búsquedas guardadas</div>'; return; }
+  container.innerHTML = data.map(s => {
+    const f = JSON.parse(s.filters);
+    const desc = [f.q, f.entidad, f.fecha_desde, f.fecha_hasta].filter(Boolean).join(' · ') || 'Sin filtros';
+    return `<div class="card">
+      <h3>${s.name}</h3>
+      <div class="meta">${desc}</div>
+      <div class="actions">
+        <button class="btn-sm btn-apply" onclick='applySearch(${s.filters})'>🔍 Aplicar</button>
+        <button class="btn-sm btn-delete" onclick="deleteSearch(${s.id})">🗑 Eliminar</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function applySearch(filters) {
+  document.getElementById('q-input').value = filters.q || '';
+  document.getElementById('entidad-input').value = filters.entidad || '';
+  document.getElementById('fecha-desde-input').value = filters.fecha_desde || '';
+  document.getElementById('fecha-hasta-input').value = filters.fecha_hasta || '';
+  showTab('search');
+  doSearch();
+}
+
+async function deleteSearch(id) {
+  await authFetch(`/api/searches/${id}`, 'DELETE');
+  loadSavedSearches();
+}
+
+function openSaveSearchModal() { document.getElementById('save-search-modal').classList.add('open'); }
+function closeSaveSearchModal() {
+  document.getElementById('save-search-modal').classList.remove('open');
+  document.getElementById('search-name-input').value = '';
+}
+
+async function saveSearch() {
+  const name = document.getElementById('search-name-input').value.trim();
+  if (!name) return;
+  await authFetch('/api/searches', 'POST', { name, filters: lastQuery });
+  closeSaveSearchModal();
+  alert('Búsqueda guardada ✅');
+}
+
+// ── HELPERS ───────────────────────────────────────────────────────────────────
+
+async function authFetch(url, method = 'GET', body = null) {
+  try {
+    const opts = {
+      method,
+      headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
+    };
+    if (body) opts.body = JSON.stringify(body);
+    const res = await fetch(url, opts);
+    if (res.status === 401) { logout(); return null; }
+    return res;
+  } catch (e) { return null; }
+}
+
+init();
+</script>
+</body>
+</html>
